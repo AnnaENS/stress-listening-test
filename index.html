@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listening test: stress</title>
+<style>
+:root{--ink:#1f1f1f;--quiet:#666;--line:#ddd;--accent:#2f6fdb;--good:#1e8a4c;--bad:#c2410c;--bg:#fff;--soft:#f5f6f8}
+@media (prefers-color-scheme:dark){:root{--ink:#eee;--quiet:#aaa;--line:#444;--bg:#1b1b1d;--soft:#26272b}}
+body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);max-width:760px;margin:32px auto;padding:0 16px;line-height:1.5}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:17px;margin:24px 0 8px} p{margin:6px 0}
+.quiet{color:var(--quiet);font-size:14px} .card{border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0;background:var(--soft)}
+label{display:block;margin:4px 0} input[type=text]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:240px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.words{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.opts{display:flex;flex-direction:column;gap:8px;margin:10px 0} .opts button{text-align:left}
+button.none{color:var(--quiet);font-style:italic}
+button.chosen{outline:2px solid var(--accent)} button.right{border-color:var(--good);color:var(--good)} button.wrong{border-color:var(--bad);color:var(--bad)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden} .bar>div{height:100%;background:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:14px} td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left} th{color:var(--quiet);font-weight:600}
+.hidden{display:none}
+</style></head><body>
+<h1>Listening test: which word is stressed?</h1>
+<p class="quiet">Each trial plays one sentence. The same words can be said with the stress on different words, which changes the meaning.</p>
+
+<div id="setup" class="card">
+  <label>Your name or code <input type="text" id="who" placeholder="e.g. P01"></label>
+  <h2>Questions</h2>
+  <label><input type="radio" name="mode" value="word" checked> Which word is stressed?</label>
+  <label><input type="radio" name="mode" value="suite"> Which sentence comes next?</label>
+  <label><input type="radio" name="mode" value="both"> Both</label>
+  <h2>Audio versions</h2>
+  <div id="srcs"></div>
+  <label><input type="checkbox" id="rate" checked> Also rate how natural each audio sounds (1 to 5)</label>
+  <label><input type="checkbox" id="cleanonly"> Only the clean sentences</label>
+  <label><input type="checkbox" id="feedback"> Show the right answer after each trial (practice; leave off for validation)</label>
+  <p style="margin-top:14px"><button class="primary" id="start">Start</button> <span class="quiet" id="count"></span></p>
+</div>
+
+<div id="trial" class="hidden">
+  <div class="bar"><div id="prog" style="width:0%"></div></div>
+  <p class="quiet" id="pos"></p>
+  <div class="card">
+    <button class="primary" id="play">&#9654; Play</button> <span class="quiet">You can listen as many times as you want.</span>
+    <audio id="aud" preload="auto"></audio>
+    <div id="qword"><h2>Which word is stressed?</h2><div class="words" id="words"></div></div>
+    <div id="qsuite"><h2>Which sentence is the speaker most likely to say next?</h2><div class="opts" id="opts"></div></div>
+    <div id="qnat"><h2>How natural does it sound?</h2>
+      <div class="words" id="nat"></div>
+      <p class="quiet">1 = very artificial or distorted (crackling, pitch jumps) · 5 = completely natural</p></div>
+    <p><button class="primary" id="next" disabled>Next</button></p>
+  </div>
+</div>
+
+<div id="done" class="hidden">
+  <h2>Your scores</h2>
+  <p class="quiet">Chance: about 1 in the number of words for the stressed word, 50% for the next sentence.</p>
+  <table id="scores"></table>
+  <p style="margin-top:14px"><button class="primary" id="dl">Download my answers (CSV)</button> <button id="again">Start again</button></p>
+</div>
+
+<p class="quiet" style="margin-top:32px">Natural recordings from StressTest (Yosha, Maimon &amp; Adi, 2026; CC BY-NC 4.0), used for non-commercial research. Synthetic versions made with Kokoro TTS and Praat. CoML, ENS-PSL, Paris.</p>
+<script>
+const DATA = {"units": [{"id": "9c1a7c2f-6980-4d7a-b6a7-9a0c7f464104", "item": 0, "sentence": "I didn't say he stole the money.", "intonation": "I didn't say *he* stole the money.", "words": ["I", "didn't", "say", "he", "stole", "the", "money"], "stressed": [3], "options": ["He might have just borrowed it from the drawer.", "It was someone else who took the cash, I'm sure."], "label": 1, "clean": true, "audio": {"natural": "natural/9c1a7c2f-6980-4d7a-b6a7-9a0c7f464104.wav", "plain/af_heart": "plain/af_heart/9c1a7c2f-6980-4d7a-b6a7-9a0c7f464104.wav", "boost_soft/af_heart": "boost_soft/af_heart/9c1a7c2f-6980-4d7a-b6a7-9a0c7f464104.wav", "boost_mid/af_heart": "boost_mid/af_heart/9c1a7c2f-6980-4d7a-b6a7-9a0c7f464104.wav", "boost_strong/af_heart": "boost_strong/af_heart/9c1a7c2f-6980-4d7a-b6a7-9a0c7f464104.wav"}}, {"id": "29465a69-7c0b-4ba8-a54e-6a2eeeb36855", "item": 0, "sentence": "I didn't say he stole the money.", "intonation": "I didn't say he *stole* the money.", "words": ["I", "didn't", "say", "he", "stole", "the", "money"], "stressed": [4], "options": ["He might have just borrowed it from the drawer.", "It was someone else who took the cash, I'm sure."], "label": 0, "clean": true, "audio": {"natural": "natural/29465a69-7c0b-4ba8-a54e-6a2eeeb36855.wav", "plain/af_heart": "plain/af_heart/29465a69-7c0b-4ba8-a54e-6a2eeeb36855.wav", "boost_soft/af_heart": "boost_soft/af_heart/29465a69-7c0b-4ba8-a54e-6a2eeeb36855.wav", "boost_mid/af_heart": "boost_mid/af_heart/29465a69-7c0b-4ba8-a54e-6a2eeeb36855.wav", "boost_strong/af_heart": "boost_strong/af_heart/29465a69-7c0b-4ba8-a54e-6a2eeeb36855.wav"}}, {"id": "0d1ffab1-a011-4272-8d4d-19796e1d9509", "item": 10, "sentence": "Shocking that the kids are going to France this summer.", "intonation": "Shocking that *the kids* are going to France this summer.", "words": ["Shocking", "that", "the", "kids", "are", "going", "to", "France", "this", "summer"], "stressed": [2, 3], "options": ["I can't believe they're traveling alone again.", "They've never been to Europe before, have they?"], "label": 0, "clean": true, "audio": {"natural": "natural/0d1ffab1-a011-4272-8d4d-19796e1d9509.wav", "plain/af_heart": "plain/af_heart/0d1ffab1-a011-4272-8d4d-19796e1d9509.wav", "boost_soft/af_heart": "boost_soft/af_heart/0d1ffab1-a011-4272-8d4d-19796e1d9509.wav", "boost_mid/af_heart": "boost_mid/af_heart/0d1ffab1-a011-4272-8d4d-19796e1d9509.wav", "boost_strong/af_heart": "boost_strong/af_heart/0d1ffab1-a011-4272-8d4d-19796e1d9509.wav"}}, {"id": "55487f78-9418-44fb-be34-4defcdccc07d", "item": 10, "sentence": "Shocking that the kids are going to France this summer.", "intonation": "Shocking that the kids are going to *France* this summer.", "words": ["Shocking", "that", "the", "kids", "are", "going", "to", "France", "this", "summer"], "stressed": [7], "options": ["I can't believe they're traveling alone again.", "They've never been to Europe before, have they?"], "label": 1, "clean": true, "audio": {"natural": "natural/55487f78-9418-44fb-be34-4defcdccc07d.wav", "plain/af_heart": "plain/af_heart/55487f78-9418-44fb-be34-4defcdccc07d.wav", "boost_soft/af_heart": "boost_soft/af_heart/55487f78-9418-44fb-be34-4defcdccc07d.wav", "boost_mid/af_heart": "boost_mid/af_heart/55487f78-9418-44fb-be34-4defcdccc07d.wav", "boost_strong/af_heart": "boost_strong/af_heart/55487f78-9418-44fb-be34-4defcdccc07d.wav"}}, {"id": "2a7e8536-3e2a-41f6-bd07-a2326ed56b03", "item": 20, "sentence": "I would love a red car.", "intonation": "*I* would love a red car.", "words": ["I", "would", "love", "a", "red", "car"], "stressed": [0], "options": ["I don't really like blue cars at all.", "I don't want anyone else to have it instead."], "label": 1, "clean": true, "audio": {"natural": "natural/2a7e8536-3e2a-41f6-bd07-a2326ed56b03.wav", "plain/af_heart": "plain/af_heart/2a7e8536-3e2a-41f6-bd07-a2326ed56b03.wav", "boost_soft/af_heart": "boost_soft/af_heart/2a7e8536-3e2a-41f6-bd07-a2326ed56b03.wav", "boost_mid/af_heart": "boost_mid/af_heart/2a7e8536-3e2a-41f6-bd07-a2326ed56b03.wav", "boost_strong/af_heart": "boost_strong/af_heart/2a7e8536-3e2a-41f6-bd07-a2326ed56b03.wav"}}, {"id": "f60360ea-e343-44e4-a0cd-47c64a38ee4d", "item": 20, "sentence": "I would love a red car.", "intonation": "I *would love* a red car.", "words": ["I", "would", "love", "a", "red", "car"], "stressed": [1, 2], "options": ["When can we go look at some red cars?", "I don't really like blue cars at all."], "label": 0, "clean": true, "audio": {"natural": "natural/f60360ea-e343-44e4-a0cd-47c64a38ee4d.wav", "plain/af_heart": "plain/af_heart/f60360ea-e343-44e4-a0cd-47c64a38ee4d.wav", "boost_soft/af_heart": "boost_soft/af_heart/f60360ea-e343-44e4-a0cd-47c64a38ee4d.wav", "boost_mid/af_heart": "boost_mid/af_heart/f60360ea-e343-44e4-a0cd-47c64a38ee4d.wav", "boost_strong/af_heart": "boost_strong/af_heart/f60360ea-e343-44e4-a0cd-47c64a38ee4d.wav"}}, {"id": "3e945c05-0239-4028-9d6a-aa2072c6b9ed", "item": 20, "sentence": "I would love a red car.", "intonation": "I would love a *red* car.", "words": ["I", "would", "love", "a", "red", "car"], "stressed": [4], "options": ["I don't want anyone else to have it instead.", "I don't really like blue cars at all."], "label": 1, "clean": true, "audio": {"natural": "natural/3e945c05-0239-4028-9d6a-aa2072c6b9ed.wav", "plain/af_heart": "plain/af_heart/3e945c05-0239-4028-9d6a-aa2072c6b9ed.wav", "boost_soft/af_heart": "boost_soft/af_heart/3e945c05-0239-4028-9d6a-aa2072c6b9ed.wav", "boost_mid/af_heart": "boost_mid/af_heart/3e945c05-0239-4028-9d6a-aa2072c6b9ed.wav", "boost_strong/af_heart": "boost_strong/af_heart/3e945c05-0239-4028-9d6a-aa2072c6b9ed.wav"}}, {"id": "cc8597ad-5650-4265-a1eb-111f2a50fd2d", "item": 30, "sentence": "He studies political science.", "intonation": "He studies *political* science.", "words": ["He", "studies", "political", "science"], "stressed": [2], "options": ["I'm really into theoretical stuff, not practical politics.", "His expertise is more in theory than in hands-on policy work."], "label": 0, "clean": false, "audio": {"natural": "natural/cc8597ad-5650-4265-a1eb-111f2a50fd2d.wav", "plain/af_heart": "plain/af_heart/cc8597ad-5650-4265-a1eb-111f2a50fd2d.wav", "boost_soft/af_heart": "boost_soft/af_heart/cc8597ad-5650-4265-a1eb-111f2a50fd2d.wav", "boost_mid/af_heart": "boost_mid/af_heart/cc8597ad-5650-4265-a1eb-111f2a50fd2d.wav", "boost_strong/af_heart": "boost_strong/af_heart/cc8597ad-5650-4265-a1eb-111f2a50fd2d.wav"}}, {"id": "95b28073-bcd2-4d41-b8cf-90bef04bcf11", "item": 30, "sentence": "He studies political science.", "intonation": "He studies political *science*.", "words": ["He", "studies", "political", "science"], "stressed": [3], "options": ["I'm really into theoretical stuff, not practical politics.", "His expertise is more in theory than in hands-on policy work."], "label": 1, "clean": false, "audio": {"natural": "natural/95b28073-bcd2-4d41-b8cf-90bef04bcf11.wav", "plain/af_heart": "plain/af_heart/95b28073-bcd2-4d41-b8cf-90bef04bcf11.wav", "boost_soft/af_heart": "boost_soft/af_heart/95b28073-bcd2-4d41-b8cf-90bef04bcf11.wav", "boost_mid/af_heart": "boost_mid/af_heart/95b28073-bcd2-4d41-b8cf-90bef04bcf11.wav", "boost_strong/af_heart": "boost_strong/af_heart/95b28073-bcd2-4d41-b8cf-90bef04bcf11.wav"}}, {"id": "af8c014f-bf9a-4dd4-93bb-4d52d1d20b87", "item": 40, "sentence": "I only have five dollars.", "intonation": "*I* only have five dollars.", "words": ["I", "only", "have", "five", "dollars"], "stressed": [0], "options": ["Do you think they have any cash on them?", "Do you accept euros or pounds?"], "label": 0, "clean": true, "audio": {"natural": "natural/af8c014f-bf9a-4dd4-93bb-4d52d1d20b87.wav", "plain/af_heart": "plain/af_heart/af8c014f-bf9a-4dd4-93bb-4d52d1d20b87.wav", "boost_soft/af_heart": "boost_soft/af_heart/af8c014f-bf9a-4dd4-93bb-4d52d1d20b87.wav", "boost_mid/af_heart": "boost_mid/af_heart/af8c014f-bf9a-4dd4-93bb-4d52d1d20b87.wav", "boost_strong/af_heart": "boost_strong/af_heart/af8c014f-bf9a-4dd4-93bb-4d52d1d20b87.wav"}}, {"id": "752e290a-e7fc-445b-9f03-2f36ee09e3c1", "item": 40, "sentence": "I only have five dollars.", "intonation": "I only have five *dollars*.", "words": ["I", "only", "have", "five", "dollars"], "stressed": [4], "options": ["Do you accept euros or pounds?", "Do you think they have any cash on them?"], "label": 0, "clean": true, "audio": {"natural": "natural/752e290a-e7fc-445b-9f03-2f36ee09e3c1.wav", "plain/af_heart": "plain/af_heart/752e290a-e7fc-445b-9f03-2f36ee09e3c1.wav", "boost_soft/af_heart": "boost_soft/af_heart/752e290a-e7fc-445b-9f03-2f36ee09e3c1.wav", "boost_mid/af_heart": "boost_mid/af_heart/752e290a-e7fc-445b-9f03-2f36ee09e3c1.wav", "boost_strong/af_heart": "boost_strong/af_heart/752e290a-e7fc-445b-9f03-2f36ee09e3c1.wav"}}, {"id": "afd7d625-51cc-4107-8e33-be7d26621910", "item": 50, "sentence": "He just took his stuff and left.", "intonation": "He *just* took his stuff and left.", "words": ["He", "just", "took", "his", "stuff", "and", "left"], "stressed": [1], "options": ["I can't believe he would do this to me again.", "I can't believe he would do this to us again."], "label": 0, "clean": false, "audio": {"natural": "natural/afd7d625-51cc-4107-8e33-be7d26621910.wav", "plain/af_heart": "plain/af_heart/afd7d625-51cc-4107-8e33-be7d26621910.wav", "boost_soft/af_heart": "boost_soft/af_heart/afd7d625-51cc-4107-8e33-be7d26621910.wav", "boost_mid/af_heart": "boost_mid/af_heart/afd7d625-51cc-4107-8e33-be7d26621910.wav", "boost_strong/af_heart": "boost_strong/af_heart/afd7d625-51cc-4107-8e33-be7d26621910.wav"}}, {"id": "44eea293-03eb-4611-9965-90f62c56755d", "item": 50, "sentence": "He just took his stuff and left.", "intonation": "He just took his stuff *and left*.", "words": ["He", "just", "took", "his", "stuff", "and", "left"], "stressed": [5, 6], "options": ["I can't believe he would do this to us again.", "I can't believe he would do this to me again."], "label": 0, "clean": false, "audio": {"natural": "natural/44eea293-03eb-4611-9965-90f62c56755d.wav", "plain/af_heart": "plain/af_heart/44eea293-03eb-4611-9965-90f62c56755d.wav", "boost_soft/af_heart": "boost_soft/af_heart/44eea293-03eb-4611-9965-90f62c56755d.wav", "boost_mid/af_heart": "boost_mid/af_heart/44eea293-03eb-4611-9965-90f62c56755d.wav", "boost_strong/af_heart": "boost_strong/af_heart/44eea293-03eb-4611-9965-90f62c56755d.wav"}}, {"id": "91ecbf6a-ff39-40b0-9f85-d15a1aa09bae", "item": 60, "sentence": "I never said she stole my wallet.", "intonation": "I never said *she* stole my wallet.", "words": ["I", "never", "said", "she", "stole", "my", "wallet"], "stressed": [3], "options": ["I was referring to someone else entirely.", "She took someone else's wallet, not mine."], "label": 0, "clean": false, "audio": {"natural": "natural/91ecbf6a-ff39-40b0-9f85-d15a1aa09bae.wav", "plain/af_heart": "plain/af_heart/91ecbf6a-ff39-40b0-9f85-d15a1aa09bae.wav", "boost_soft/af_heart": "boost_soft/af_heart/91ecbf6a-ff39-40b0-9f85-d15a1aa09bae.wav", "boost_mid/af_heart": "boost_mid/af_heart/91ecbf6a-ff39-40b0-9f85-d15a1aa09bae.wav", "boost_strong/af_heart": "boost_strong/af_heart/91ecbf6a-ff39-40b0-9f85-d15a1aa09bae.wav"}}, {"id": "aa9eb64d-3a8f-47c8-be43-78bc71d7e297", "item": 60, "sentence": "I never said she stole my wallet.", "intonation": "I never said she stole *my* wallet.", "words": ["I", "never", "said", "she", "stole", "my", "wallet"], "stressed": [5], "options": ["She took someone else's wallet, not mine.", "I was referring to someone else entirely."], "label": 0, "clean": false, "audio": {"natural": "natural/aa9eb64d-3a8f-47c8-be43-78bc71d7e297.wav", "plain/af_heart": "plain/af_heart/aa9eb64d-3a8f-47c8-be43-78bc71d7e297.wav", "boost_soft/af_heart": "boost_soft/af_heart/aa9eb64d-3a8f-47c8-be43-78bc71d7e297.wav", "boost_mid/af_heart": "boost_mid/af_heart/aa9eb64d-3a8f-47c8-be43-78bc71d7e297.wav", "boost_strong/af_heart": "boost_strong/af_heart/aa9eb64d-3a8f-47c8-be43-78bc71d7e297.wav"}}, {"id": "6b09c413-09dd-4344-9e8b-859ecdca1d24", "item": 60, "sentence": "I never said she stole my wallet.", "intonation": "I never said she stole my *wallet*.", "words": ["I", "never", "said", "she", "stole", "my", "wallet"], "stressed": [6], "options": ["I was referring to someone else entirely.", "She took my phone, but not my wallet, which is still missing."], "label": 1, "clean": false, "audio": {"natural": "natural/6b09c413-09dd-4344-9e8b-859ecdca1d24.wav", "plain/af_heart": "plain/af_heart/6b09c413-09dd-4344-9e8b-859ecdca1d24.wav", "boost_soft/af_heart": "boost_soft/af_heart/6b09c413-09dd-4344-9e8b-859ecdca1d24.wav", "boost_mid/af_heart": "boost_mid/af_heart/6b09c413-09dd-4344-9e8b-859ecdca1d24.wav", "boost_strong/af_heart": "boost_strong/af_heart/6b09c413-09dd-4344-9e8b-859ecdca1d24.wav"}}, {"id": "6fac8e59-f987-47d9-b9dd-b1920a9cca26", "item": 70, "sentence": "I can't believe they offered you the promotion.", "intonation": "I can't believe they *offered* you the promotion.", "words": ["I", "can't", "believe", "they", "offered", "you", "the", "promotion"], "stressed": [4], "options": ["They probably just wanted to see how you'd react.", "You've only been here for a month!"], "label": 0, "clean": false, "audio": {"natural": "natural/6fac8e59-f987-47d9-b9dd-b1920a9cca26.wav", "plain/af_heart": "plain/af_heart/6fac8e59-f987-47d9-b9dd-b1920a9cca26.wav", "boost_soft/af_heart": "boost_soft/af_heart/6fac8e59-f987-47d9-b9dd-b1920a9cca26.wav", "boost_mid/af_heart": "boost_mid/af_heart/6fac8e59-f987-47d9-b9dd-b1920a9cca26.wav", "boost_strong/af_heart": "boost_strong/af_heart/6fac8e59-f987-47d9-b9dd-b1920a9cca26.wav"}}, {"id": "c1818d9c-8eb7-449e-a880-65b8a7552b8c", "item": 70, "sentence": "I can't believe they offered you the promotion.", "intonation": "I can't believe they offered *you* the promotion.", "words": ["I", "can't", "believe", "they", "offered", "you", "the", "promotion"], "stressed": [5], "options": ["They probably just wanted to see how you'd react.", "You've only been here for a month!"], "label": 1, "clean": false, "audio": {"natural": "natural/c1818d9c-8eb7-449e-a880-65b8a7552b8c.wav", "plain/af_heart": "plain/af_heart/c1818d9c-8eb7-449e-a880-65b8a7552b8c.wav", "boost_soft/af_heart": "boost_soft/af_heart/c1818d9c-8eb7-449e-a880-65b8a7552b8c.wav", "boost_mid/af_heart": "boost_mid/af_heart/c1818d9c-8eb7-449e-a880-65b8a7552b8c.wav", "boost_strong/af_heart": "boost_strong/af_heart/c1818d9c-8eb7-449e-a880-65b8a7552b8c.wav"}}, {"id": "f8d96813-8fcb-4550-8846-831e1ec5c86e", "item": 80, "sentence": "At this point, you have officially pushed me over the edge.", "intonation": "At this point, *you* have officially pushed me over the edge.", "words": ["At", "this", "point", "you", "have", "officially", "pushed", "me", "over", "the", "edge"], "stressed": [3], "options": ["I can't believe you did this to me again.", "I can't believe you did this to me too."], "label": 0, "clean": false, "audio": {"natural": "natural/f8d96813-8fcb-4550-8846-831e1ec5c86e.wav", "plain/af_heart": "plain/af_heart/f8d96813-8fcb-4550-8846-831e1ec5c86e.wav", "boost_soft/af_heart": "boost_soft/af_heart/f8d96813-8fcb-4550-8846-831e1ec5c86e.wav", "boost_mid/af_heart": "boost_mid/af_heart/f8d96813-8fcb-4550-8846-831e1ec5c86e.wav", "boost_strong/af_heart": "boost_strong/af_heart/f8d96813-8fcb-4550-8846-831e1ec5c86e.wav"}}, {"id": "889a9ce7-50f5-41b3-bffc-b36e73183abc", "item": 80, "sentence": "At this point, you have officially pushed me over the edge.", "intonation": "At this point, you have officially pushed *me* over the edge.", "words": ["At", "this", "point", "you", "have", "officially", "pushed", "me", "over", "the", "edge"], "stressed": [7], "options": ["I can't believe you did this to me again.", "I can't believe you did this to me too."], "label": 1, "clean": false, "audio": {"natural": "natural/889a9ce7-50f5-41b3-bffc-b36e73183abc.wav", "plain/af_heart": "plain/af_heart/889a9ce7-50f5-41b3-bffc-b36e73183abc.wav", "boost_soft/af_heart": "boost_soft/af_heart/889a9ce7-50f5-41b3-bffc-b36e73183abc.wav", "boost_mid/af_heart": "boost_mid/af_heart/889a9ce7-50f5-41b3-bffc-b36e73183abc.wav", "boost_strong/af_heart": "boost_strong/af_heart/889a9ce7-50f5-41b3-bffc-b36e73183abc.wav"}}, {"id": "b10ea796-9ac9-4708-a1dd-e4ca00ec9011", "item": 90, "sentence": "I enjoy the taste of espresso at sunrise.", "intonation": "*I enjoy* the taste of espresso at sunrise.", "words": ["I", "enjoy", "the", "taste", "of", "espresso", "at", "sunrise"], "stressed": [0, 1], "options": ["It's the perfect way to start the day.", "It's the perfect way to start the day."], "label": 1, "clean": false, "audio": {"natural": "natural/b10ea796-9ac9-4708-a1dd-e4ca00ec9011.wav", "plain/af_heart": "plain/af_heart/b10ea796-9ac9-4708-a1dd-e4ca00ec9011.wav", "boost_soft/af_heart": "boost_soft/af_heart/b10ea796-9ac9-4708-a1dd-e4ca00ec9011.wav", "boost_mid/af_heart": "boost_mid/af_heart/b10ea796-9ac9-4708-a1dd-e4ca00ec9011.wav", "boost_strong/af_heart": "boost_strong/af_heart/b10ea796-9ac9-4708-a1dd-e4ca00ec9011.wav"}}, {"id": "b189b1ce-26af-46ec-8714-c6ff67a71299", "item": 90, "sentence": "I enjoy the taste of espresso at sunrise.", "intonation": "I enjoy the taste of espresso *at sunrise*.", "words": ["I", "enjoy", "the", "taste", "of", "espresso", "at", "sunrise"], "stressed": [6, 7], "options": ["It's the perfect way to start the day.", "It's the perfect way to start the day."], "label": 1, "clean": false, "audio": {"natural": "natural/b189b1ce-26af-46ec-8714-c6ff67a71299.wav", "plain/af_heart": "plain/af_heart/b189b1ce-26af-46ec-8714-c6ff67a71299.wav", "boost_soft/af_heart": "boost_soft/af_heart/b189b1ce-26af-46ec-8714-c6ff67a71299.wav", "boost_mid/af_heart": "boost_mid/af_heart/b189b1ce-26af-46ec-8714-c6ff67a71299.wav", "boost_strong/af_heart": "boost_strong/af_heart/b189b1ce-26af-46ec-8714-c6ff67a71299.wav"}}], "sources": ["natural", "boost_mid/af_heart", "boost_soft/af_heart", "boost_strong/af_heart", "plain/af_heart"], "site": true, "contact": "anna.krasovskaya@ens-rennes.fr"};
+const $ = id => document.getElementById(id);
+let trials = [], k = 0, answers = [], cur = null, t0 = 0;
+
+const srcBox = $("srcs");
+DATA.sources.forEach(s => {
+  const on = s === "natural" || /^boost_.*af_heart$/.test(s.replace("/", "_")) || s === "plain/af_heart";
+  srcBox.insertAdjacentHTML("beforeend", `<label><input type="checkbox" class="src" value="${s}" ${on ? "checked" : ""}> ${s}</label>`);
+});
+const hasClean = DATA.units.some(u => u.clean !== null);
+if (DATA.site) {
+  document.querySelectorAll("#setup h2, #setup label").forEach(x => { if (!x.contains($("who"))) x.classList.add("hidden"); });
+  $("rate").checked = true; $("feedback").checked = false;
+  $("setup").insertAdjacentHTML("afterbegin", "<p>Please use headphones in a quiet place. For each sentence, click the word that sounds stressed (or &ldquo;No clear stress&rdquo; if none stands out), then rate how natural the voice sounds. It takes about 4 minutes.</p>");
+}
+if (!hasClean) $("cleanonly").parentElement.classList.add("hidden");
+
+function plan() {
+  if (DATA.site) {
+    // each reading once, in one version; versions balanced, starting at a random point
+    const units = shuffle([...DATA.units]), S = DATA.sources, r0 = Math.floor(Math.random() * S.length);
+    return units.map((u, i) => ({u, s: S[(r0 + i) % S.length]})).filter(t => u_has(t));
+  }
+  const srcs = [...document.querySelectorAll(".src:checked")].map(x => x.value);
+  const units = DATA.units.filter(u => !$("cleanonly").checked || u.clean);
+  const out = [];
+  units.forEach(u => srcs.forEach(s => { if (u.audio[s]) out.push({u, s}); }));
+  return out;
+}
+function u_has(t) { return !!t.u.audio[t.s]; }
+function updateCount() { $("count").textContent = plan().length + " trials"; }
+document.querySelectorAll("#setup input").forEach(x => x.addEventListener("change", updateCount));
+updateCount();
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// avoid the same sentence twice in a row when possible
+function spread(a) {
+  for (let i = 1; i < a.length; i++) if (a[i].u.item === a[i - 1].u.item) {
+    const j = a.findIndex((x, n) => n > i && x.u.item !== a[i - 1].u.item);
+    if (j > 0) [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const mode = () => document.querySelector("input[name=mode]:checked").value;
+
+$("start").onclick = () => {
+  trials = spread(shuffle(plan()));
+  if (!trials.length) return alert("Choose at least one audio version.");
+  answers = []; k = 0;
+  $("setup").classList.add("hidden"); $("done").classList.add("hidden"); $("trial").classList.remove("hidden");
+  show();
+};
+
+function show() {
+  cur = {word: null, suite: null, nat: null};
+  const {u, s} = trials[k];
+  $("pos").textContent = `Trial ${k + 1} of ${trials.length}`;
+  $("prog").style.width = (100 * k / trials.length) + "%";
+  $("aud").src = u.audio[s];
+  const m = mode();
+  $("qword").classList.toggle("hidden", m === "suite");
+  $("qsuite").classList.toggle("hidden", m === "word");
+  $("words").innerHTML = ""; $("opts").innerHTML = "";
+  u.words.forEach((w, i) => {
+    const b = document.createElement("button"); b.textContent = w;
+    b.onclick = () => pick("word", i, b, "#words button"); $("words").appendChild(b);
+  });
+  const none = document.createElement("button"); none.textContent = "No clear stress"; none.className = "none";
+  none.onclick = () => pick("word", -1, none, "#words button"); $("words").appendChild(none);
+  u.options.forEach((o, i) => {
+    const b = document.createElement("button"); b.textContent = o;
+    b.onclick = () => pick("suite", i, b, "#opts button"); $("opts").appendChild(b);
+  });
+  const cant = document.createElement("button"); cant.textContent = "Can't tell"; cant.className = "none";
+  cant.onclick = () => pick("suite", -1, cant, "#opts button"); $("opts").appendChild(cant);
+  $("qnat").classList.toggle("hidden", !$("rate").checked);
+  $("nat").innerHTML = "";
+  [1, 2, 3, 4, 5].forEach(v => {
+    const b = document.createElement("button"); b.textContent = v;
+    b.onclick = () => { cur.nat = v; document.querySelectorAll("#nat button").forEach(x => x.classList.remove("chosen")); b.classList.add("chosen"); ready(); };
+    $("nat").appendChild(b);
+  });
+  $("next").disabled = true; t0 = performance.now();
+  $("aud").play().catch(() => {});
+}
+$("play").onclick = () => { $("aud").currentTime = 0; $("aud").play(); };
+
+function pick(kind, i, b, sel) {
+  if ($("feedback").checked && cur[kind] !== null) return;  // practice: one try
+  cur[kind] = i;
+  document.querySelectorAll(sel).forEach(x => x.classList.remove("chosen"));
+  b.classList.add("chosen");
+  const {u} = trials[k];
+  if ($("feedback").checked) {
+    if (kind === "word") document.querySelectorAll("#words button").forEach((x, n) => {
+      if (u.stressed.includes(n)) x.classList.add("right"); else if (n === i) x.classList.add("wrong"); });
+    else document.querySelectorAll("#opts button").forEach((x, n) => {
+      if (n === u.label) x.classList.add("right"); else if (n === i) x.classList.add("wrong"); });
+  }
+  ready();
+}
+function ready() {
+  const m = mode();
+  $("next").disabled = !((m === "suite" || cur.word !== null) && (m === "word" || cur.suite !== null)
+                         && (!$("rate").checked || cur.nat !== null));
+}
+
+$("next").onclick = () => {
+  const {u, s} = trials[k];
+  answers.push({
+    who: $("who").value, trial: k + 1, source: s, item: u.item, id: u.id, intonation: u.intonation,
+    word_answer: cur.word === null ? "" : (cur.word < 0 ? "(no clear stress)" : u.words[cur.word]),
+    word_correct: cur.word === null ? "" : (u.stressed.includes(cur.word) ? 1 : 0),
+    word_none: cur.word === null ? "" : (cur.word < 0 ? 1 : 0),
+    suite_answer: cur.suite === null ? "" : (cur.suite < 0 ? "(can't tell)" : u.options[cur.suite]),
+    suite_correct: cur.suite === null ? "" : (cur.suite === u.label ? 1 : 0),
+    suite_none: cur.suite === null ? "" : (cur.suite < 0 ? 1 : 0),
+    naturalness: cur.nat === null ? "" : cur.nat,
+    seconds: ((performance.now() - t0) / 1000).toFixed(1),
+  });
+  k++;
+  if (k < trials.length) show(); else finish();
+};
+
+function finish() {
+  $("aud").pause();
+  $("trial").classList.add("hidden"); $("done").classList.remove("hidden");
+  const by = {};
+  answers.forEach(a => {
+    const r = by[a.source] = by[a.source] || {n: 0, w: 0, wn: 0, wnone: 0, s: 0, sn: 0, nat: 0, natn: 0};
+    if (a.word_none !== "") r.wnone += a.word_none;
+    if (a.naturalness !== "") { r.natn++; r.nat += a.naturalness; }
+    r.n++;
+    if (a.word_correct !== "") { r.wn++; r.w += a.word_correct; }
+    if (a.suite_correct !== "") { r.sn++; r.s += a.suite_correct; }
+  });
+  const pct = (x, n) => n ? `${Math.round(100 * x / n)}% (${x}/${n})` : "–";
+  let h = "<tr><th>Audio version</th><th>Stressed word found</th><th>No clear stress</th><th>Next sentence</th><th>Naturalness (1-5)</th></tr>";
+  Object.keys(by).sort((a, b) => (a !== "natural") - (b !== "natural") || a.localeCompare(b)).forEach(s => {
+    const r = by[s], nat = r.natn ? (r.nat / r.natn).toFixed(1) : "–";
+    h += `<tr><td>${s}</td><td>${pct(r.w, r.wn)}</td><td>${pct(r.wnone, r.wn)}</td><td>${pct(r.s, r.sn)}</td><td>${nat}</td></tr>`;
+  });
+  $("scores").innerHTML = h;
+  if (DATA.contact) $("scores").insertAdjacentHTML("afterend", `<p><b>Please download your answers and send the file to ${DATA.contact}. Thank you!</b></p>`);
+}
+
+$("dl").onclick = () => {
+  const cols = Object.keys(answers[0]);
+  const esc = v => `"${String(v).replace(/"/g, '""')}"`;
+  const text = [cols.join(",")].concat(answers.map(a => cols.map(c => esc(a[c])).join(","))).join("\n");
+  const url = URL.createObjectURL(new Blob([text], {type: "text/csv"}));
+  const link = document.createElement("a");
+  link.href = url; link.download = `listening_${$("who").value || "anon"}_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click(); URL.revokeObjectURL(url);
+};
+$("again").onclick = () => { $("done").classList.add("hidden"); $("setup").classList.remove("hidden"); };
+window.addEventListener("beforeunload", e => { if (answers.length && k < trials.length) { e.preventDefault(); e.returnValue = ""; } });
+</script>
+</body></html>
